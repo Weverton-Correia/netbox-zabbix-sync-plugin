@@ -8,22 +8,24 @@ needed — the key stays constant for a given deployment.
 
 import base64
 import hashlib
+from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.db import models
 
 
-def _derive_key() -> bytes:
-    """Derive a Fernet-compatible 32-byte key from Django's SECRET_KEY."""
-    secret = settings.SECRET_KEY.encode()
-    # PBKDF2 with a fixed salt tied to this app — deterministic per deployment
-    dk = hashlib.pbkdf2_hmac("sha256", secret, b"netbox-zabbix-sync-plugin", 100_000)
-    return base64.urlsafe_b64encode(dk)
+@lru_cache(maxsize=4)
+def _fernet_for(secret_key: str) -> Fernet:
+    """Build a Fernet instance for ``secret_key``, deriving the key only once."""
+    # Do not change the salt or iteration count without a re-encryption
+    # migration: existing ciphertext depends on them.
+    dk = hashlib.pbkdf2_hmac("sha256", secret_key.encode(), b"netbox-zabbix-sync-plugin", 100_000)
+    return Fernet(base64.urlsafe_b64encode(dk))
 
 
 def _get_fernet() -> Fernet:
-    return Fernet(_derive_key())
+    return _fernet_for(settings.SECRET_KEY)
 
 
 def encrypt_value(plaintext: str) -> str:

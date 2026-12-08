@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Encrypted fields no longer re-derive the encryption key (PBKDF2, 100,000 iterations) on every read and write; the key is now derived once per process and `SECRET_KEY` (#40)
+
 ## [0.6.0] - 2026-12-06
 
 ### Changed
